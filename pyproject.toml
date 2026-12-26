@@ -30,6 +30,13 @@ Homepage = "https://github.com/theostrich"
 Repository = "https://github.com/RabbitFored/telegram-bot"
 Plugins = "https://github.com/RabbitFored/telegram-bot-plugins"
 
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["bot*"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
