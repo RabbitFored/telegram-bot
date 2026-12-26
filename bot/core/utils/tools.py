@@ -1,17 +1,27 @@
 import time
 
-import requests
+import httpx
 from pyrogram.errors import UserNotParticipant
 
 from ..shared import CONFIG
 
 units = {"B": 1, "KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
-def botapi(method, data=None, bot_token=CONFIG.botTOKEN):
-  baseURL = f"https://api.telegram.org/bot{bot_token}/"
-  url = baseURL + method
-  r = requests.post(url,json=data)
-  return r.json()
+
+def botapi(method, data=None, bot_token=CONFIG.botTOKEN, timeout=15.0):
+  """Synchronous Bot API helper (intended for background threads such as TelegramHandler)."""
+  url = f"https://api.telegram.org/bot{bot_token}/{method}"
+  with httpx.Client(timeout=timeout) as client:
+    r = client.post(url, json=data)
+    return r.json()
+
+
+async def abotapi(method, data=None, bot_token=CONFIG.botTOKEN, timeout=15.0):
+  """Async Bot API helper for calling new Bot API 10.x HTTP methods directly (e.g. sendMessageDraft, setMySettings)."""
+  url = f"https://api.telegram.org/bot{bot_token}/{method}"
+  async with httpx.AsyncClient(timeout=timeout) as client:
+    r = await client.post(url, json=data)
+    return r.json()
 
 def get_bytes(size):
    number, unit = [string.strip() for string in size.split()]

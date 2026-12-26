@@ -19,4 +19,4 @@ class Process:
                 pass
 
     def is_running(self):
-        return self.task and not self.task.done()
+        return bool(self.task and not self.task.done())

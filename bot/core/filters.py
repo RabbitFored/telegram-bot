@@ -32,11 +32,18 @@ from ..core.shared import CONFIG
 
 class group(filters.Filter, set):
   def __init__(self, groups):
-    self.groups = [] if groups is None else self.groups if isinstance(
-        groups, list) else [groups]
+    if groups is None:
+      self.groups = []
+    elif isinstance(groups, list):
+      self.groups = list(groups)
+    else:
+      self.groups = [groups]
 
-  async def __call__(self, _, message):
-    return bool(CONFIG.in_group(message.from_user.id, self.groups[0]))
+  async def __call__(self, _, update):
+    user = getattr(update, "from_user", None)
+    if not user or not self.groups:
+      return False
+    return any(CONFIG.in_group(user.id, grp) for grp in self.groups)
 
 
 #user_filter = filters.create(user_check)

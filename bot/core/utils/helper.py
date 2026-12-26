@@ -37,42 +37,41 @@ def get_target_user(message, position=0):
   userID = None
   username = None
 
-  args = message.text.split(" ")
-  for entity in message.entities:
+  args = (message.text or "").split(" ")
+  entities = message.entities or []
+  for entity in entities:
     if entity.type == MessageEntityType.MENTION:
-      mention =  message.text[entity.offset:entity.offset+entity.length] 
-      username = mention[1:] if mention[0] == '@' else mention
+      mention = message.text[entity.offset:entity.offset + entity.length]
+      username = mention[1:] if mention.startswith("@") else mention
       return userID, username
-    
-  if message.entities and message.entities[0].type == MessageEntityType.BOT_COMMAND:
-    command = args[0]
-    args.pop(0)
+
+  if entities and entities[0].type == MessageEntityType.BOT_COMMAND:
+    command = args.pop(0) if args else None
   else:
     command = None
 
-  if len(args) > 0:
+  if len(args) > position and args[position]:
     t = args[position]
     if t.isdigit():
       userID = int(t)
     else:
-      username = t[1:] if t[0] == '@' else t
+      username = t[1:] if t.startswith("@") else t
   elif command and message.reply_to_message:
-      if message.reply_to_message.forward_from:
-        userID = message.reply_to_message.forward_from.id
-      else:
-        userID = message.reply_to_message.from_user.id
-  else:
-    pass
-  
+    replied = message.reply_to_message
+    if replied.forward_from:
+      userID = replied.forward_from.id
+    elif replied.from_user:
+      userID = replied.from_user.id
+
   return userID, username
 
 def generate_user(userinfo, userdata):
    from ..models import USER
    data = {
      "userid": userinfo['userid'],
-     "username": userinfo['username'][-1] if userinfo['username'] else "",
-     "dc": userinfo['dc'],
-     "name": userinfo['name'][-1] if userinfo['username'] else "",
+     "username": userinfo['username'][-1] if userinfo.get('username') else "",
+     "dc": userinfo.get('dc', 0),
+     "name": userinfo['name'][-1] if userinfo.get('name') else "",
      "is_banned": bool(userinfo.get("is_banned",False))
      or bool(userdata.get("is_banned",False)),
      "warns": userdata.get("warns",0),
@@ -95,16 +94,10 @@ def chunkstring(string, length):
   return (string[0+i:length+i] for i in range(0, len(string), length))
 
 def parse_period(period: str):
-   time_mapping = {
-      's': 'seconds',
-      'd': 'days',
-      'h': 'hours',
-      'm': 'months',
-      'y': 'years'
-  }
-  # Last character determines the unit ('d', 'h', 'm', 'y')
-   unit = period[-1]  # Extract the last character
-   value = int(period[:-1])  # Extract the number part
+   if not period or len(period) < 2:
+      raise ValueError(f"Invalid period: {period!r}")
+   unit = period[-1]
+   value = int(period[:-1])
 
    if unit == 's':
      return timedelta(seconds=value)

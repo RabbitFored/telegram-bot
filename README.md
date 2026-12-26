@@ -1,71 +1,74 @@
-<h1 align="center"> 
-    ✨ Telegram Bot ✨ 
-</h1>
-A modular and customizable Telegram bot built with Pyrogram. This bot allows developers to create and add custom plugins to extend its functionality easily.
+# THEOSTRICH Modular Telegram Bot
+
+A modular, plugin-driven Telegram bot starter kit built with **Kurigram[fast]** (MTProto), **Quart**, **PyMongo Async**, **httpx**, and **Telegram Stars** subscription support.
 
 ## Features
 
-- Modular design with plugin support.
-- Easy setup and deployment.
-- Scalable and customizable.
+- **Plugin-first architecture** — Auto-loads local plugins from `bot/plugins/` and optional remote plugin packs from [telegram-bot-plugins](https://github.com/RabbitFored/telegram-bot-plugins) (`admin`, `botlist`, `misc`, `payments`, `system`).
+- **Optional async web server (`Quart`)** — Toggle with `ENABLE_WEB=true|false` or `settings.yaml -> web.enabled`, including a built-in `/health` JSON endpoint for Docker/CapRover/orchestrators.
+- **MTProto + Bot API 10.x hybrid** — Full MTProto power (2 GB+ files, history, direct DC streaming) via `kurigram[fast]`, plus an async `abotapi()` (`httpx`) helper for calling new Bot API 10.x HTTP methods directly (`sendMessageDraft`, `setMySettings`, Interactive Widgets).
+- **Database & sessions** — Native async MongoDB (`pymongo.AsyncMongoClient`), optional MongoDB session persistence when supported by the client, and optional Redis extra (`pip install ".[redis]"`).
+- **i18n & logging** — YAML-based translations (`bot/translation/`) plus file & Telegram channel log handlers.
+- **Modern runtime** — Python 3.11+ (`python:3.12-slim` + `uv` in Docker), `pyproject.toml`, and `docker-compose.yml`.
 
-## Prerequisites
-
-- Python 3.7+
-- Telegram API credentials (API ID and API Hash)
-- MongoDB (if using database features)
-- Docker (optional, for containerization)
-
-
-## Installation:
-
-### ⇝ Deploy on [Heroku](https://heroku.com)
-[![Deploy](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy)
-### ⇝ Install Locally Or On A VPS
-
-### Clone the Repository
+## Quick Start (Local)
 
 ```bash
-git clone https://github.com/RabbitFored/telegram-bot.git
-cd telegram-bot
-```
-### Install Dependencies
+cp .env.example .env
+# Fill in apiID, apiHASH, botTOKEN, and MONGOURI
 
-```bash
+# Using uv (recommended)
+uv pip install -e ".[dev]"
+
+# Or standard pip
 pip install -r requirements.txt
-```
-### Running the Bot
-```bash
+
 python3 -m bot
 ```
 
-## Plugins:
-Check https://github.com/RabbitFored/telegram-bot-plugins
+## Quick Start (Docker Compose)
 
-## Donations:
+```bash
+cp .env.example .env
+# Fill in apiID, apiHASH, botTOKEN
 
-<p> If you feel like showing your appreciation for this project, then how about buying me a coffee.</p>
-<a href='https://ko-fi.com/rabbitfored' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi3.png?v=3' border='0' alt='Buy Me a Coffee at ko-fi.com'/></a>
-
-# Contributing
-Feel free to contribute by submitting issues, bug reports, or pull requests. For major changes, please open an issue first to discuss what you would like to change.
-### ~ Other ways to contribute
-
-UPI: 
-```
-theostrich@upi
+docker compose up --build -d
+# Optional Redis profile:
+# docker compose --profile redis up --build -d
 ```
 
-BTC: 
-```
-12cNBHVnuCjriPfbfxPazHjpxffq6hRQDG
+Healthcheck: `http://localhost:5000/health`
+
+## Configuration
+
+- **Environment variables** (see [`.env.example`](.env.example)): `apiID`, `apiHASH`, `botTOKEN`, `MONGOURI`, `DATABASE`, `ENABLE_WEB`, `PORT`, `baseURL`, `DEV`.
+- **App settings**: [`settings.yaml`](settings.yaml) (or `settings-dev.yaml` when `DEV=true`).
+
+## Project Structure
+
+```text
+bot/
+├── __init__.py          # Bootstrapping, plugin loader, translator, ProcessManager
+├── __main__.py          # Config-driven entrypoint (bot only or bot + Quart web)
+├── core/
+│   ├── database/        # MongoDB (motor) & optional Redis backends
+│   ├── internals/       # Pyrofork client & Quart web server (/ and /health)
+│   ├── logging/         # File & Telegram log handlers
+│   ├── models/          # Data models
+│   ├── process/         # Background process manager
+│   └── shared/          # Environment & YAML config loader
+├── plugins/             # Local bot plugins
+└── translation/         # YAML language packs
 ```
 
-USDT (TRC20): 
-```
-TDnv7TLzGdqCnZYavt68LupsfELUgTR8o8
+## Tests
+
+```bash
+pytest
 ```
 
+## Links
 
-# License
-This project is licensed under the MIT License.
+- Community: [@theostrich](https://t.me/theostrich) | [@ostrichdiscussion](https://t.me/ostrichdiscussion)
+- Plugins: [RabbitFored/telegram-bot-plugins](https://github.com/RabbitFored/telegram-bot-plugins)
+- License: [MPL-2.0](LICENSE)

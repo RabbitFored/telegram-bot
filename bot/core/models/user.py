@@ -1,8 +1,7 @@
 from datetime import datetime, timedelta, timezone
-from os import pread, uname
 from ..database import db
 from ..shared import CONFIG
-import requests
+from ..utils.tools import abotapi
 from ..utils import parse_period
 
 
@@ -49,8 +48,9 @@ class Credits:
 class Usage(dict):
 
    def __init__(self, userID, usage):
+      super().__init__(usage or {})
       self.userID = userID
-      self.usage = usage
+      self.usage = self
 
    async def refresh(self):
       for name in self.usage:
@@ -111,7 +111,7 @@ class Usage(dict):
                  round_to_start=False):
       await self.refresh()
       data = {}
-      if value:
+      if value is not None:
          data[f"usage.{name}.value"] = value
       if refresh_period:
          data[f"usage.{name}.refresh_period"] = refresh_period
@@ -140,8 +140,8 @@ class Usage(dict):
                         expiry=expiry,
                         round_to_start=round_to_start)
       else:
-         if refresh_period and refresh_period != self.usage[name][
-             "refresh_period"]:
+         if refresh_period and refresh_period != self.usage[name].get(
+             "refresh_period"):
             await self.set(name,
                value=self.usage[name].get("value", 0) + value,
                refresh_period=refresh_period,
@@ -153,14 +153,12 @@ class Usage(dict):
               dmode="$inc")
    async def unset(self, name):
       await db.update_user(userID=self.userID,
-                           userdata={f"usage.{name}": ""},
-                           dmode="$unset")
+                           userdata={f"usage.{name}": ""})
 
    def get(self, name, default=0):
       if name in self.usage:
-         return self.usage[name]["value"]
-      else:
-         return default
+         return self.usage[name].get("value", default)
+      return default
 
 
 class USER:
@@ -182,10 +180,12 @@ class USER:
       self.lastseen = data.get('lastseen', None)
 
    def get_limits(self):
-      subscriptions = CONFIG.settings["subscriptions"]
+      subscriptions = CONFIG.settings.get("subscriptions", [])
+      plan_name = (self.subscription or {}).get("name", "free")
       for subscription in subscriptions:
-         if subscription["name"] == self.subscription['name']:
-            return subscription["data"]["limits"]
+         if subscription.get("name") == plan_name:
+            return subscription.get("data", {}).get("limits", {})
+      return {}
 
    async def upgrade(self, plan, transaction_id):
       userdata = {
@@ -223,9 +223,10 @@ class USER:
           "parse_mode": "html"
       }
 
-      requests.post(
-          f"https://api.telegram.org/bot{CONFIG.botTOKEN}/sendMessage",
-          json=data)
+      try:
+         await abotapi("sendMessage", data)
+      except Exception:
+         pass
 
    async def refresh(self, msg):
       #userinfo = {}

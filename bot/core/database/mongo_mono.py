@@ -1,19 +1,22 @@
 #famini
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+import logging
 
-from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo import AsyncMongoClient
 
 from .. import utils
 from ..shared import CONFIG
 from .base import BaseDatabase
+
+logger = logging.getLogger(__name__)
 
 
 class MongoDB(BaseDatabase):
 
   def __init__(self, connection_uri, db_name=CONFIG.database):
     super().__init__(connection_uri)
-    self.client = AsyncIOMotorClient(connection_uri)
+    self.client = AsyncMongoClient(connection_uri)
     self.db = self.client[db_name]
     #self.userinfo = self.client['TELEGRAM']['usercache']
     self.userdata = self.db['userdata']
@@ -38,37 +41,31 @@ class MongoDB(BaseDatabase):
     database_names = await client.list_database_names()
     return database_names
 
+  async def ensure_indexes(self):
+    await self.userdata.create_index("userid", unique=True)
+
   async def add_user(self, msg):
+    if not msg.from_user:
+      return False
     userID = msg.from_user.id
-    #userinfo = await self.userinfo.find_one({"userid": userID})
-    userdata = await self.userdata.find_one({"userid": userID})
-    # if not userinfo:
-    #   firstname = msg.from_user.first_name
-    #   lastname = " " + msg.from_user.last_name if msg.from_user.last_name else ""
+    firstname = msg.from_user.first_name or ""
+    lastname = f" {msg.from_user.last_name}" if msg.from_user.last_name else ""
+    now = msg.date or datetime.now(timezone.utc)
 
-    #   uinfo = {
-    #       "userid": userID,
-    #       "name": [firstname + lastname],
-    #       "username": [msg.from_user.username],
-    #       "dc": msg.from_user.dc_id if msg.from_user.dc_id else 0,
-    #       "firstseen": msg.date,
-    #       "lastseen": msg.date
-    #   }
-    #  await self.userinfo.insert_one(uinfo)
-
-    if not userdata:
-      firstname = msg.from_user.first_name
-      lastname = " " + msg.from_user.last_name if msg.from_user.last_name else ""
-      
-      data = {
-        "userid": userID, 
-        "name": [firstname + lastname],
-        "username": [msg.from_user.username],
-        "dc": msg.from_user.dc_id if msg.from_user.dc_id else 0,
-        "firstseen": msg.date, 
-        "lastseen": msg.date}
-      
-      await self.userdata.insert_one(data)
+    await self.userdata.update_one(
+        {"userid": userID},
+        {
+            "$setOnInsert": {
+                "userid": userID,
+                "name": [firstname + lastname],
+                "username": [msg.from_user.username],
+                "dc": msg.from_user.dc_id if msg.from_user.dc_id else 0,
+                "firstseen": now,
+                "lastseen": now,
+            }
+        },
+        upsert=True,
+    )
     return True
 
   async def get_user(self, userID=None, username=None, fetch_info=False):
@@ -118,7 +115,10 @@ class MongoDB(BaseDatabase):
         #    userdata.get("is_banned", False))
         
       user = utils.gen_user(data)
-      self.cache[userID] = user
+      if data["userid"] is not None:
+        self.cache[data["userid"]] = user
+      if username:
+        self.cache[username] = user
       return user
     else:
       return None
@@ -178,7 +178,7 @@ class MongoDB(BaseDatabase):
     total_users = await self.userdata.count_documents({})
     active_users = await self.userdata.count_documents(
         {'lastseen': {
-            '$gte': datetime.now() - timedelta(days=7)
+            '$gte': datetime.now(timezone.utc) - timedelta(days=7)
         }})
 
     stats['total_users'] = total_users
@@ -196,66 +196,54 @@ class MongoDB(BaseDatabase):
     return bool(result)
 
   async def inc_stat(self, what, how):
-    await self.statial.update_one({}, {"$inc": {what: how}})
+    await self.statial.update_one({}, {"$inc": {what: how}}, upsert=True)
     return True
 
   async def update_user(self, userID, userdata, dmode="$set"):
     filter = {"userid": userID}
+    payload = dict(userdata)
+    update_doc = {}
 
-    #if userinfo:
-    username = userdata.get("username", None)
+    username = payload.pop("username", None)
     if username:
-      await self.userdata.update_one(
-          filter,
-          {
-              "$push": {
-                  "username": {
-                      "$each": [username],
-                      "$slice":
-                      -1  # Keep only the last 20 elements in the array
-                  }
-              }
-          })
-      userdata.pop("username")
-    
-    name = userdata.get("name", None)
+      update_doc.setdefault("$push", {})["username"] = {
+          "$each": [username],
+          "$slice": -20,
+      }
+
+    name = payload.pop("name", None)
     if name:
-        await self.userdata.update_one(
-            filter,
-            {
-                "$push": {
-                    "name": {
-                        "$each": [name],
-                        "$slice":
-                        -1  # Keep only the last 20 elements in the array
-                    }
-                }
-            })
-        userdata.pop("name")
-      #await self.userdata.update_one(filter, {dmode: userinfo})
+      update_doc.setdefault("$push", {})["name"] = {
+          "$each": [name],
+          "$slice": -20,
+      }
 
-    if True: 
-      to_pop = []
-      for key, value in userdata.items():
-        if value == "":
-          await self.userdata.update_one(filter, {"$unset": {key: ""}})
-          to_pop.append(key)
-        if key == "data":
-          data = {}
-          for subkey, subvalue in value.items():
-            if subvalue == "":
-              await self.userdata.update_one(filter, {"$unset": {f'data.{subkey}': ""}})
-            else:
-              data[f'data.{subkey}'] = subvalue
-          await self.userdata.update_one(filter, {dmode: data})
-          to_pop.append(key)
+    unset_fields = {}
+    mode_fields = {}
+    for key, value in payload.items():
+      if value == "":
+        unset_fields[key] = ""
+      elif key == "data" and isinstance(value, dict) and dmode == "$set":
+        for subkey, subvalue in value.items():
+          if subvalue == "":
+            unset_fields[f"data.{subkey}"] = ""
+          else:
+            mode_fields[f"data.{subkey}"] = subvalue
+      else:
+        mode_fields[key] = value
 
-      for key in to_pop:
-        userdata.pop(key, None) 
+    if unset_fields:
+      update_doc["$unset"] = unset_fields
+    if mode_fields:
+      update_doc[dmode] = mode_fields
 
-      await self.userdata.update_one(filter, {dmode: userdata})
-      if userID in self.cache:
-        del self.cache[userID]
+    if update_doc:
+      await self.userdata.update_one(filter, update_doc)
+
+    # Clear cache entries for this userID (and any matching username alias).
+    cached = self.cache.pop(userID, None)
+    if cached and getattr(cached, "username", None):
+      self.cache.pop(cached.username, None)
 
   async def update_lastseen(self, userID, lastseen):
      filter = {"userid": userID}

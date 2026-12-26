@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo import AsyncMongoClient
 
 from .. import utils
 from ..shared import CONFIG
@@ -11,7 +11,7 @@ class MongoDB(BaseDatabase):
 
   def __init__(self, connection_uri, db_name=CONFIG.database):
     super().__init__(connection_uri)
-    self.client = AsyncIOMotorClient(connection_uri)
+    self.client = AsyncMongoClient(connection_uri)
     self.db = self.client[db_name]
     self.userinfo = self.client['TELEGRAM']['usercache']
     self.userdata = self.db['userdata']

@@ -1,5 +1,8 @@
 app_name: tgbot
-app_version: 1.0.0
+app_version: 2.0.0
+
+web:
+  enabled: true
 
 pyrogram:
   plugin_dir: "bot/plugins"
@@ -99,6 +102,6 @@ links:
   channel_url: "t.me/theostrich"
   group_url  : "t.me/ostrichdiscussion"
   donation_url: "https://paypal.me/donateostrich"
-  repo_url: "https://github.com/RabbitFored/mailable"
+  repo_url: "https://github.com/theostrich"
 
 extras:

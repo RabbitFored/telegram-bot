@@ -153,19 +153,20 @@ dmypy.json
 cython_debug/
 
 
-#replit
-.*
+# Editor / environment files
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.DS_Store
+
+# Replit (legacy)
 .replit
 *.nix
-poetry.lock
-pyproject.toml
 .config/
 .upm/
 .lesson/
-venv/
-
-!.gitignore
-!.gitattributes
 
 #Pyrogram
 *.session
