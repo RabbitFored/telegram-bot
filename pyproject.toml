@@ -3,7 +3,7 @@ name = "theostrich-telegram-bot"
 version = "2.0.0"
 description = "Modular, plugin-driven Telegram bot starter kit built with Kurigram (MTProto), Quart, PyMongo Async, httpx, and Telegram Stars support."
 readme = "README.md"
-license = { text = "MPL-2.0" }
+license = "MPL-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "kurigram[fast]>=2.2.28",
@@ -44,3 +44,4 @@ target-version = "py311"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

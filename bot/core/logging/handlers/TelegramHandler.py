@@ -3,8 +3,8 @@ import logging
 import queue
 import threading
 
-from ..shared import CONFIG
-from ..utils import botapi, chunkstring
+from ...shared import CONFIG
+from ...utils import botapi, chunkstring
 
 
 class TelegramHandler(logging.Handler):

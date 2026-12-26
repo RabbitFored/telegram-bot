@@ -1,10 +1,13 @@
 from datetime import datetime, timedelta
+import logging
 
 from pymongo import AsyncMongoClient
 
 from .. import utils
 from ..shared import CONFIG
 from .base import BaseDatabase
+
+logger = logging.getLogger(__name__)
 
 
 class MongoDB(BaseDatabase):
